@@ -1,0 +1,1089 @@
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>This Labyrinth Does Not Exist</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.152.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.152.0/examples/js/controls/PointerLockControls.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #121212;
+      color: #e0e0e0;
+      overflow-x: hidden;
+    }
+    #app {
+      width: 100vw;
+      height: 100vh;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    .header h1 {
+      font-size: 2.5rem;
+      margin-bottom: 10px;
+      color: #bb86fc;
+    }
+    .header p {
+      font-size: 1.2rem;
+      color: #b0b0b0;
+    }
+    .tab-container {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 30px;
+    }
+    .tab {
+      padding: 12px 24px;
+      background-color: #1e1e1e;
+      color: #b0b0b0;
+      border: none;
+      cursor: pointer;
+      border-radius: 4px;
+      margin: 0 5px;
+      font-size: 1rem;
+      transition: all 0.3s ease;
+    }
+    .tab.active {
+      background-color: #bb86fc;
+      color: #000;
+    }
+    .form-group {
+      margin-bottom: 20px;
+    }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 1rem;
+    }
+    input[type="text"], select, textarea {
+      width: 100%;
+      padding: 12px;
+      border-radius: 4px;
+      border: 1px solid #333;
+      background-color: #2a2a2a;
+      color: #e0e0e0;
+      font-size: 1rem;
+    }
+    button {
+      background-color: #bb86fc;
+      color: #000;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: all 0.3s ease;
+    }
+    button:hover {
+      background-color: #a370dd;
+    }
+    button:disabled {
+      background-color: #555;
+      cursor: not-allowed;
+    }
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    .labyrinth-card {
+      background-color: #1e1e1e;
+      border-radius: 8px;
+      overflow: hidden;
+      transition: transform 0.3s ease;
+      position: relative;
+    }
+    .labyrinth-card:hover {
+      transform: translateY(-5px);
+    }
+    .labyrinth-preview {
+      width: 100%;
+      height: 200px;
+      background-size: cover;
+      background-position: center;
+    }
+    .labyrinth-details {
+      padding: the 15px;
+    }
+    .labyrinth-title {
+      font-size: 1.2rem;
+      font-weight: bold;
+      margin-bottom: 5px;
+      color: #bb86fc;
+    }
+    .labyrinth-creator {
+      font-size: 0.9rem;
+      color: #b0b0b0;
+      margin-bottom: 10px;
+    }
+    .labyrinth-description {
+      font-size: 0.9rem;
+      color: #e0e0e0;
+      margin-bottom: 15px;
+      max-height: 80px;
+      overflow: hidden;
+    }
+    .labyrinth-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 15px;
+      background-color: rgba(0,0,0,0.2);
+    }
+    .difficulty {
+      font-size: 0.8rem;
+      padding: 3px 8px;
+      border-radius: 3px;
+      background-color: #333;
+    }
+    .difficulty.easy { background-color: #4caf50; color: #000; }
+    .difficulty.medium { background-color: #ff9800; color: #000; }
+    .difficulty.hard { background-color: #f44336; color: #fff; }
+    .difficulty.nightmare { background-color: #9c27b0; color: #fff; }
+    .explore-btn {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+    }
+    #labyrinth-view {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: #000;
+      z-index: 100;
+    }
+    .exit-btn {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 101;
+      background-color: rgba(187, 134, 252, 0.7);
+      padding: 8px 16px;
+    }
+    .controls-overlay {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      z-index: 101;
+    }
+    .control-btn {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background-color: rgba(187, 134, 252, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+    .instructions {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background-color: rgba(0, 0, 0, 0.8);
+      padding:.25;
+      border-radius: 10px;
+      text-align: center;
+      color: white;
+      z-index: 102;
+    }
+    .loading-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: rgba(0, 0, 0, 0.8);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+    }
+    .loading-text {
+      margin-top: 20px;
+      font-size: 1.5rem;
+      color: #bb86fc;
+    }
+    .spinner {
+      width: 50px;
+      height: 50px;
+      border: 5px solid rgba(187, 134, 252, 0.3);
+      border-radius: 50%;
+      border-top-color: #bb86fc;
+      animation: spin 1s ease-in-out infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .progress-bar {
+      width: 300px;
+      height: 10px;
+      background-color: #333;
+      border-radius: 5px;
+      margin-top: 10px;
+      overflow: hidden;
+    }
+    .progress {
+      height: 100%;
+      background-color: #bb86fc;
+      transition: width 0.3s ease;
+    }
+    @media (max-width: 768px) {
+      .header h1 {
+        font-size: 2rem;
+      }
+      .gallery {
+        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.152.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.152.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script type="text/babel">
+    // Main App Component
+    const App = () => {
+      const [activeTab, setActiveTab] = React.useState('generator');
+      const [labyrinths, setLabyrinths] = React.useState([]);
+      const [currentLabyrinth, setCurrentLabyrinth] = React.useState(null);
+      const [isExploring, setIsExploring] = React.useState(false);
+      const [isLoading, setIsLoading] = React.useState(false);
+      const [loadingProgress, setLoadingProgress] = React.useState(0);
+      const [loadingMessage, setLoadingMessage] = React.useState('');
+      const room = React.useRef(new WebsimSocket());
+
+      // Fetch all labyrinths when component mounts
+      React.useEffect(() => {
+        const labyrinths = room.current.collection('labyrinth').getList();
+        setLabyrinths(labyrinths);
+
+        // Subscribe to labyrinth collection changes
+        const unsubscribe = room.current.collection('labyrinth').subscribe((updatedLabyrinths) => {
+          setLabyrinths(updatedLabyrinths);
+        });
+
+        return () => {
+          unsubscribe();
+        };
+      }, []);
+
+      const handleExplore = (labyrinth) => {
+        setCurrentLabyrinth(labyrinth);
+        setIsExploring(true);
+      };
+
+      const handleExitExplore = () => {
+        setIsExploring(false);
+        setCurrentLabyrinth(null);
+      };
+
+      const handleGenerateLabyrinth = async (labyrinthData) => {
+        setIsLoading(true);
+        setLoadingMessage('Generating your labyrinth...');
+        setLoadingProgress(0);
+        
+        try {
+          // Step 1: Generate description with LLM (10%)
+          setLoadingMessage('Creating your labyrinth description...');
+          setLoadingProgress(10);
+          const description = await generateLabyrinthDescription(labyrinthData.theme, labyrinthData.difficulty);
+          
+          // Step 2: Extract biomes from description (20%)
+          setLoadingMessage('Designing unique biomes...');
+          setLoadingProgress(20);
+          const biomes = await extractBiomes(description, labyrinthData.theme);
+          
+          // Step 3: Generate textures for each biome (40%)
+          setLoadingMessage('Crafting wall textures...');
+          setLoadingProgress(40);
+          const textureUrls = await generateTextures(biomes);
+          
+          // Step 4: Generate maze structure (60%) 
+          setLoadingMessage('Constructing maze layout...');
+          setLoadingProgress(60);
+          const mazeStructure = generateMazeStructure(labyrinthData.difficulty);
+          
+          // Step 5: Generate preview image (80%)
+          setLoadingMessage('Creating preview image...');
+          setLoadingProgress(80);
+          const previewImage = await generatePreviewImage(labyrinthData.theme, description);
+          
+          // Step 6: Save everything to database (90%)
+          setLoadingMessage('Saving your creation...');
+          setLoadingProgress(90);
+          
+          let musicUrl = null;
+          if (labyrinthData.musicFile) {
+            musicUrl = await websim.upload(labyrinthData.musicFile);
+          }
+          
+          // Create the labyrinth record
+          const newLabyrinth = await room.current.collection('labyrinth').create({
+            title: `${labyrinthData.theme} Labyrinth`,
+            theme: labyrinthData.theme,
+            difficulty: labyrinthData.difficulty,
+            description: description,
+            previewImage: previewImage,
+            biomes: biomes,
+            textureUrls: textureUrls,
+            mazeStructure: mazeStructure,
+            musicUrl: musicUrl
+          });
+          
+          // Step 7: Complete
+          setLoadingMessage('Your labyrinth is ready to explore!');
+          setLoadingProgress(100);
+          
+          setTimeout(() => {
+            setIsLoading(false);
+            setActiveTab('gallery');
+          }, 1500);
+          
+        } catch (error) {
+          console.error("Error generating labyrinth:", error);
+          setLoadingMessage('Error: Failed to generate labyrinth. Please try again.');
+          setTimeout(() => {
+            setIsLoading(false);
+          }, 2000);
+        }
+      };
+
+      // AI-powered functions
+      const generateLabyrinthDescription = async (theme, difficulty) => {
+        const completion = await websim.chat.completions.create({
+          messages: [
+            {
+              role: "system",
+              content: "You are an expert at creating atmospheric, descriptive text for fantasy and sci-fi environments. Create rich, evocative descriptions with sensory details.",
+            },
+            {
+              role: "user",
+              content: `Create a detailed description for a labyrinth with the theme "${theme}". The difficulty level is ${difficulty}. Include descriptions of 3-5 distinct biomes or areas within the labyrinth. Each biome should have distinct visual characteristics.`,
+            },
+          ],
+        });
+        
+        return completion.content;
+      };
+
+      const extractBiomes = async (description, theme) => {
+        const completion = await websim.chat.completions.create({
+          messages: [
+            {
+              role: "system",
+              content: `Given a labyrinth description, extract 3-5 distinct biomes or areas. For each biome, provide a name, a short description, primary color palette, and texture characteristics.`,
+            },
+            {
+              role: "user",
+              content: `Extract biomes from this labyrinth description with theme "${theme}": ${description}
+              Return the results as JSON with this structure:
+              [
+                {
+                  "name": "Biome name",
+                  "description": "Short description",
+                  "colors": ["primary color", "secondary color", "accent color"],
+                  "textureDescription": "Brief description of wall texture"
+                }
+              ]`,
+            },
+          ],
+          json: true
+        });
+        
+        return JSON.parse(completion.content);
+      };
+
+      const generateTextures = async (biomes) => {
+        const texturePromises = biomes.map(async (biome) => {
+          const result = await websim.imageGen({
+            prompt: `Seamless wall texture for ${biome.name}: ${biome.textureDescription}. Colors: ${biome.colors.join(', ')}. Detailed, high-resolution texture`,
+            aspect_ratio: "1:1"
+          });
+          
+          return result.url;
+        });
+        
+        return Promise.all(texturePromises);
+      };
+
+      const generatePreviewImage = async (theme, description) => {
+        const result = await websim.imageGen({
+          prompt: `A mysterious entrance to a labyrinth with theme: ${theme}. ${description.substring(0, 100)}. Atmospheric, dramatic lighting, fantasy art style`,
+          aspect_ratio: "3:2"
+        });
+        
+        return result.url;
+      };
+
+      const generateMazeStructure = (difficulty) => {
+        let size;
+        switch(difficulty) {
+          case 'easy':
+            size = 10;
+            break;
+          case 'medium':
+            size = 15;
+            break;
+          case 'hard':
+            size = 20;
+            break;
+          case 'nightmare':
+            size = 25;
+            break;
+          default:
+            size = 15;
+        }
+        
+        // Simple recursive backtracking maze generation algorithm
+        const maze = Array(size).fill().map(() => Array(size).fill(1)); // 1 = wall
+        
+        const generateMaze = (x, y) => {
+          const directions = [
+            [0, -2], // North
+            [2, 0],  // East
+            [0, 2],  // South
+            [-2, 0]  // West
+          ];
+          
+          // Shuffle directions
+          directions.sort(() => Math.random() - 0.5);
+          
+          maze[y][x] = 0; // 0 = path
+          
+          for (const [dx, dy] of directions) {
+            const nx = x + dx;
+            const ny = y + dy;
+            
+            if (nx >= 0 && nx < size && ny >= 0 && ny < size && maze[ny][nx] === 1) {
+              // Carve a path by setting the wall in between to 0
+              maze[y + dy/2][x + dx/2] = 0;
+              generateMaze(nx, ny);
+            }
+          }
+        };
+        
+        // Start from a random position
+        const startX = Math.floor(Math.random() * Math.floor(size/2)) * 2 + 1;
+        const startY = Math.floor(Math.random() * Math.floor(size/2)) * 2 + 1;
+        generateMaze(startX, startY);
+        
+        // Find the endpoint (one of the furthest points from start)
+        let endX = startX;
+        let endY = startY;
+        let maxDist = 0;
+        
+        for (let y = 1; y < size; y += 2) {
+          for (let x = 1; x < size; x += 2) {
+            if (maze[y][x] === 0) {
+              const dist = Math.abs(x - startX) + Math.abs(y - startY);
+              if (dist > maxDist) {
+                maxDist = dist;
+                endX = x;
+                endY = y;
+              }
+            }
+          }
+        }
+        
+        return {
+          grid: maze,
+          size: size,
+          start: { x: startX, y: startY },
+          end: { x: endX, y: endY }
+        };
+      };
+
+      return (
+        <>
+          <div className="container">
+            <div className="header">
+              <h1>This Labyrinth Does Not Exist</h1>
+              <p>Generate and explore AI-powered 3D labyrinths</p>
+            </div>
+            
+            <div className="tab-container">
+              <button 
+                className={`tab ${activeTab === 'generator' ? 'active' : ''}`}
+                onClick={() => setActiveTab('generator')}
+              >
+                Create New Labyrinth
+              </button>
+              <button 
+                className={`tab ${activeTab === 'gallery' ? 'active' : ''}`}
+                onClick={() => setActiveTab('gallery')}
+              >
+                Explore Gallery
+              </button>
+            </div>
+            
+            {activeTab === 'generator' && (
+              <Generator onGenerate={handleGenerateLabyrinth} />
+            )}
+            
+            {activeTab === 'gallery' && (
+              <Gallery labyrinths={labyrinths} onExplore={handleExplore} />
+            )}
+          </div>
+          
+          {isExploring && currentLabyrinth && (
+            <LabyrinthExplorer labyrinth={currentLabyrinth} onExit={handleExitExplore} />
+          )}
+          
+          {isLoading && (
+            <div className="loading-overlay">
+              <div className="spinner"></div>
+              <div className="loading-text">{loadingMessage}</div>
+              <div className="progress-bar">
+                <div className="progress" style={{width: `${loadingProgress}%`}}></div>
+              </div>
+            </div>
+          )}
+        </>
+      );
+    };
+
+    // Generator Component
+    const Generator = ({ onGenerate }) => {
+      const [theme, setTheme] = React.useState('');
+      const [difficulty, setDifficulty] = React.useState('medium');
+      const [musicFile, setMusicFile] = React.useState(null);
+      const [isGenerating, setIsGenerating] = React.useState(false);
+      
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        setIsGenerating(true);
+        
+        onGenerate({
+          theme,
+          difficulty,
+          musicFile
+        });
+        
+        // Reset form
+        setTheme('');
+        setDifficulty('medium');
+        setMusicFile(null);
+        setIsGenerating(false);
+      };
+      
+      const handleFileChange = (e) => {
+        if (e.target.files && e.target.files[0]) {
+          setMusicFile(e.target.files[0]);
+        }
+      };
+      
+      return (
+        <div>
+          <form onSubmit={handleSubmit}>
+            <div className="form-group">
+              <label htmlFor="theme">Labyrinth Theme</label>
+              <input 
+                type="text" 
+                id="theme" 
+                value={theme} 
+                onChange={(e) => setTheme(e.target.value)}
+                placeholder="e.g., Ancient Ruins, Cosmic Horror, Crystal Caves..."
+                required
+              />
+            </div>
+            
+            <div className="form-group">
+              <label htmlFor="difficulty">Difficulty</label>
+              <select 
+                id="difficulty" 
+                value={difficulty} 
+                onChange={(e) => setDifficulty(e.target.value)}
+              >
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+                <option value="nightmare">Nightmare</option>
+              </select>
+            </div>
+            
+            <div className="form-group">
+              <label htmlFor="music">Background Music (Optional)</label>
+              <input 
+                type="file" 
+                id="music" 
+                accept="audio/*"
+                onChange={handleFileChange}
+              />
+              <small>Supported formats: MP3, MIDI, WAV</small>
+            </div>
+            
+            <button type="submit" disabled={!theme || isGenerating}>
+              {isGenerating ? 'Generating...' : 'Generate Labyrinth'}
+            </button>
+          </form>
+        </div>
+      );
+    };
+
+    // Gallery Component
+    const Gallery = ({ labyrinths, onExplore }) => {
+      const sortedLabyrinths = [...labyrinths].sort((a, b) => 
+        new Date(b.created_at) - new Date(a.created_at)
+      );
+      
+      return (
+        <div>
+          {sortedLabyrinths.length === 0 ? (
+            <div style={{textAlign: 'center', padding: '40px 0'}}>
+              <p>No labyrinths found. Be the first to create one!</p>
+            </div>
+          ) : (
+            <div className="gallery">
+              {sortedLabyrinths.map((labyrinth) => (
+                <div className="labyrinth-card" key={labyrinth.id}>
+                  <div 
+                    className="labyrinth-preview" 
+                    style={{backgroundImage: `url(${labyrinth.previewImage})`}}
+                  ></div>
+                  <div className="labyrinth-details">
+                    <h3 className="labyrinth-title">{labyrinth.title}</h3>
+                    <p className="labyrinth-creator">Created by {labyrinth.username}</p>
+                    <p className="labyrinth-description">{labyrinth.description.substring(0, 100)}...</p>
+                  </div>
+                  <div className="labyrinth-footer">
+                    <span className={`difficulty ${labyrinth.difficulty}`}>
+                      {labyrinth.difficulty.charAt(0).toUpperCase() + labyrinth.difficulty.slice(1)}
+                    </span>
+                    <button className="explore-btn" onClick={() => onExplore(labyrinth)}>
+                      Explore
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    // Labyrinth Explorer Component
+    const LabyrinthExplorer = ({ labyrinth, onExit }) => {
+      const containerRef = React.useRef(null);
+      const [isLocked, setIsLocked] = React.useState(false);
+      const [showInstructions, setShowInstructions] = React.useState(true);
+      const [isMobile, setIsMobile] = React.useState(false);
+      
+      const scene = React.useRef(null);
+      const camera = React.useRef(null);
+      const renderer = React.useRef(null);
+      const controls = React.useRef(null);
+      const audioElement = React.useRef(null);
+      
+      // Check if device is mobile
+      React.useEffect(() => {
+        const checkMobile = () => {
+          setIsMobile(window.innerWidth <= 768);
+        };
+        
+        checkMobile();
+        window.addEventListener('resize', checkMobile);
+        
+        return () => window.removeEventListener('resize', checkMobile);
+      }, []);
+      
+      // Initialize THREE.js scene
+      React.useEffect(() => {
+        if (!containerRef.current) return;
+        
+        // Import PointerLockControls using import map
+        const initScene = async () => {
+          try {
+            // Get the THREE.PointerLockControls constructor from the global THREE object
+            const PointerLockControls = THREE.PointerLockControls;
+            
+            // Setup scene
+            scene.current = new THREE.Scene();
+            scene.current.background = new THREE.Color(0x000000);
+            
+            // Add fog for atmosphere
+            scene.current.fog = new THREE.FogExp2(0x000000, 0.05);
+            
+            // Setup camera
+            camera.current = new THREE.PerspectiveCamera(
+              75, 
+              window.innerWidth / window.innerHeight, 
+              0.1, 
+              1000
+            );
+            camera.current.position.y = 1.8; // Eye level
+            
+            // Setup renderer
+            renderer.current = new THREE.WebGLRenderer({ antialias: true });
+            renderer.current.setSize(window.innerWidth, window.innerHeight);
+            renderer.current.setPixelRatio(window.devicePixelRatio);
+            containerRef.current.appendChild(renderer.current.domElement);
+            
+            // Setup controls
+            controls.current = new PointerLockControls(camera.current, document.body);
+            
+            // Handle controls lock change
+            const lockChangeAlert = () => {
+              if (document.pointerLockElement === document.body) {
+                setIsLocked(true);
+                setShowInstructions(false);
+              } else {
+                setIsLocked(false);
+              }
+            };
+            
+            document.addEventListener('pointerlockchange', lockChangeAlert);
+            
+            // Handle resize
+            const handleResize = () => {
+              camera.current.aspect = window.innerWidth / window.innerHeight;
+              camera.current.updateProjectionMatrix();
+              renderer.current.setSize(window.innerWidth, window.innerHeight);
+            };
+            
+            window.addEventListener('resize', handleResize);
+            
+            // Create maze from labyrinth data
+            createMaze();
+            
+            // Add lighting
+            const ambientLight = new THREE.AmbientLight(0x404040);
+            scene.current.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.5);
+            directionalLight.position.set(1, 1, 1);
+            scene.current.add(directionalLight);
+            
+            // Add ground
+            const groundGeometry = new THREE.PlaneGeometry(500, 500);
+            const groundMaterial = new THREE.MeshStandardMaterial({ 
+              color: 0x333333,
+              roughness: 0.8, 
+              metalness: 0.2 
+            });
+            const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = 0;
+            scene.current.add(ground);
+            
+            // Play background music if available
+            if (labyrinth.musicUrl) {
+              audioElement.current = new Audio(labyrinth.musicUrl);
+              audioElement.current.loop = true;
+              audioElement.current.volume = 0.5;
+            }
+            
+            // Animation loop
+            const animate = () => {
+              requestAnimationFrame(animate);
+              
+              // Additional animation logic can go here
+              
+              renderer.current.render(scene.current, camera.current);
+            };
+            
+            animate();
+            
+            // Cleanup
+            return () => {
+              if (renderer.current && renderer.current.domElement && containerRef.current) {
+                containerRef.current.removeChild(renderer.current.domElement);
+              }
+              
+              window.removeEventListener('resize', handleResize);
+              document.removeEventListener('pointerlockchange', lockChangeAlert);
+              
+              if (audioElement.current) {
+                audioElement.current.pause();
+                audioElement.current = null;
+              }
+              
+              // Dispose of THREE.js resources
+              scene.current.traverse((object) => {
+                if (object.geometry) object.geometry.dispose();
+                if (object.material) {
+                  if (Array.isArray(object.material)) {
+                    object.material.forEach(material => material.dispose());
+                  } else {
+                    object.material.dispose();
+                  }
+                }
+              });
+              
+              scene.current = null;
+              camera.current = null;
+              renderer.current = null;
+              controls.current = null;
+            };
+          } catch (error) {
+            console.error("Error initializing 3D scene:", error);
+          }
+        };
+        
+        initScene();
+      }, [labyrinth]);
+      
+      // Create maze from labyrinth data
+      const createMaze = () => {
+        if (!scene.current) return;
+        
+        const { mazeStructure, biomes, textureUrls } = labyrinth;
+        const { grid, size, start } = mazeStructure;
+        
+        // Load textures
+        const textures = textureUrls.map(url => {
+          const texture = new THREE.TextureLoader().load(url);
+          texture.wrapS = THREE.RepeatWrapping;
+          texture.wrapT = THREE.RepeatWrapping;
+          return texture;
+        });
+        
+        // Create walls
+        const wallGeometry = new THREE.BoxGeometry(2, 4, 2);
+        
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            if (grid[y][x] === 1) { // If it's a wall
+              // Determine which biome this wall belongs to
+              // Simple approach: divide the maze into regions based on distance from center
+              const centerX = Math.floor(size / 2);
+              const centerY = Math.floor(size / 2);
+              const distFromCenter = Math.abs(x - centerX) + Math.abs(y - centerY);
+              const biomeIndex = Math.min(
+                Math.floor(distFromCenter / (size / biomes.length)), 
+                biomes.length - 1
+              );
+              
+              // Create wall with appropriate texture
+              const wallMaterial = new THREE.MeshStandardMaterial({ 
+                map: textures[biomeIndex],
+                roughness: 0.7,
+                metalness: 0.2
+              });
+              
+              const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+              wall.position.set(x * 2 - size, 2, y * 2 - size);
+              scene.current.add(wall);
+            }
+          }
+        }
+        
+        // Position player at start
+        camera.current.position.x = start.x * 2 - size;
+        camera.current.position.z = start.y * 2 - size;
+      };
+      
+      // Handle user input for movement
+      React.useEffect(() => {
+        if (!controls.current || !camera.current) return;
+        
+        const speed = 0.15;
+        const keys = { 
+          forward: false, 
+          backward: false, 
+          left: false, 
+          right: false 
+        };
+        
+        const onKeyDown = (event) => {
+          switch (event.code) {
+            case 'KeyW':
+            case 'ArrowUp':
+              keys.forward = true;
+              break;
+            case 'KeyS':
+            case 'ArrowDown':
+              keys.backward = true;
+              break;
+            case 'KeyA':
+            case 'ArrowLeft':
+              keys.left = true;
+              break;
+            case 'KeyD':
+            case 'ArrowRight':
+              keys.right = true;
+              break;
+          }
+        };
+        
+        const onKeyUp = (event) => {
+          switch (event.code) {
+            case 'KeyW':
+            case 'ArrowUp':
+              keys.forward = false;
+              break;
+            case 'KeyS':
+            case 'ArrowDown':
+              keys.backward = false;
+              break;
+            case 'KeyA':
+            case 'ArrowLeft':
+              keys.left = false;
+              break;
+            case 'KeyD':
+            case 'ArrowRight':
+              keys.right = false;
+              break;
+          }
+        };
+        
+        document.addEventListener('keydown', onKeyDown);
+        document.addEventListener('keyup', onKeyUp);
+        
+        // Movement loop
+        const movementInterval = setInterval(() => {
+          if (!isLocked) return;
+          
+          // Get camera direction vectors
+          const direction = new THREE.Vector3();
+          camera.current.getWorldDirection(direction);
+          
+          // Get right vector (perpendicular to direction)
+          const right = new THREE.Vector3(
+            direction.z,
+            0,
+            -direction.x
+          ).normalize();
+          
+          // Calculate movement vector
+          const moveX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+          const moveZ = (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0);
+          
+          // Apply movement
+          if (moveZ !== 0) {
+            camera.current.position.x += direction.x * moveZ * speed;
+            camera.current.position.z += direction.z * moveZ * speed;
+          }
+          
+          if (moveX !== 0) {
+            camera.current.position.x += right.x * moveX * speed;
+            camera.current.position.z += right.z * moveX * speed;
+          }
+          
+          // Collision detection could be added here
+          
+        }, 16); // ~60fps
+        
+        return () => {
+          document.removeEventListener('keydown', onKeyDown);
+          document.removeEventListener('keyup', onKeyUp);
+          clearInterval(movementInterval);
+        };
+      }, [isLocked]);
+      
+      // Handle mobile controls
+      const handleMobileControl = (direction) => {
+        if (!camera.current) return;
+        
+        const speed = 0.3;
+        const directionVector = new THREE.Vector3();
+        camera.current.getWorldDirection(directionVector);
+        
+        // Get right vector
+        const rightVector = new THREE.Vector3(
+          directionVector.z,
+          0,
+          -directionVector.x
+        ).normalize();
+        
+        switch (direction) {
+          case 'forward':
+            camera.current.position.x += directionVector.x * speed;
+            camera.current.position.z += directionVector.z * speed;
+            break;
+          case 'backward':
+            camera.current.position.x -= directionVector.x * speed;
+            camera.current.position.z -= directionVector.z * speed;
+            break;
+          case 'left':
+            camera.current.position.x -= rightVector.x * speed;
+            camera.current.position.z -= rightVector.z * speed;
+            break;
+          case 'right':
+            camera.current.position.x += rightVector.x * speed;
+            camera.current.position.z += rightVector.z * speed;
+            break;
+          case 'turnLeft':
+            controls.current.getObject().rotation.y += 0.1;
+            break;
+          case 'turnRight':
+            controls.current.getObject().rotation.y -= 0.1;
+            break;
+        }
+      };
+      
+      // Lock/unlock pointer
+      const lockPointer = () => {
+        if (!controls.current) return;
+        
+        controls.current.lock();
+        
+        // Start audio if available
+        if (audioElement.current) {
+          audioElement.current.play();
+        }
+      };
+      
+      return (
+        <div id="labyrinth-view" ref={containerRef}>
+          <button className="exit-btn" onClick={onExit}>Exit Labyrinth</button>
+          
+          {showInstructions && (
+            <div className="instructions">
+              <h2>Labyrinth: {labyrinth.title}</h2>
+              <p>Click anywhere to begin exploration</p>
+              <p>Use WASD or arrow keys to move</p>
+              <p>Mouse to look around</p>
+              <p>ESC to pause</p>
+              <button onClick={lockPointer}>Begin Exploration</button>
+            </div>
+          )}
+          
+          {isMobile && (
+            <div className="controls-overlay">
+              <button className="control-btn" onTouchStart={() => handleMobileControl('left')}>←</button>
+              <button className="control-btn" onTouchStart={() => handleMobileControl('forward')}>↑</button>
+              <button className="control-btn" onTouchStart={() => handleMobileControl('backward')}>↓</button>
+              <button className="control-btn" onTouchStart={() => handleMobileControl('right')}>→</button>
+              <button className="control-btn" onTouchStart={() => handleMobileControl('turnLeft')}>↺</button>
+              <button className="control-btn" onTouchStart={() => handleMobileControl('turnRight')}>↻</button>
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    const rootElement = document.getElementById('app');
+    const root = ReactDOM.createRoot(rootElement);
+    root.render(<App />);
+  </script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
