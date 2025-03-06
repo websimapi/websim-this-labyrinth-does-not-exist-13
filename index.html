@@ -115,7 +115,7 @@
       background-position: center;
     }
     .labyrinth-details {
-      padding: the 15px;
+      padding: 15px;
     }
     .labyrinth-title {
       font-size: 1.2rem;
@@ -198,7 +198,7 @@
       left: 50%;
       transform: translate(-50%, -50%);
       background-color: rgba(0, 0, 0, 0.8);
-      padding:.25;
+      padding: 25px;
       border-radius: 10px;
       text-align: center;
       color: white;
@@ -721,8 +721,8 @@
         // Import PointerLockControls using import map
         const initScene = async () => {
           try {
-            // Get the THREE.PointerLockControls constructor from the global THREE object
-            const PointerLockControls = THREE.PointerLockControls;
+            // Properly import PointerLockControls
+            const { PointerLockControls } = await import('three/addons/controls/PointerLockControls.js');
             
             // Setup scene
             scene.current = new THREE.Scene();
@@ -858,8 +858,9 @@
         const { grid, size, start } = mazeStructure;
         
         // Load textures
+        const textureLoader = new THREE.TextureLoader();
         const textures = textureUrls.map(url => {
-          const texture = new THREE.TextureLoader().load(url);
+          const texture = textureLoader.load(url);
           texture.wrapS = THREE.RepeatWrapping;
           texture.wrapT = THREE.RepeatWrapping;
           return texture;
@@ -1043,13 +1044,36 @@
       const lockPointer = () => {
         if (!controls.current) return;
         
-        controls.current.lock();
-        
-        // Start audio if available
-        if (audioElement.current) {
-          audioElement.current.play();
+        try {
+          controls.current.lock();
+          
+          // Start audio if available
+          if (audioElement.current) {
+            audioElement.current.play().catch(err => console.warn("Audio playback error:", err));
+          }
+        } catch (error) {
+          console.error("Error locking controls:", error);
         }
       };
+      
+      // Add click handler to container for locking controls
+      React.useEffect(() => {
+        const handleContainerClick = () => {
+          if (showInstructions) {
+            lockPointer();
+          }
+        };
+        
+        if (containerRef.current) {
+          containerRef.current.addEventListener('click', handleContainerClick);
+        }
+        
+        return () => {
+          if (containerRef.current) {
+            containerRef.current.removeEventListener('click', handleContainerClick);
+          }
+        };
+      }, [showInstructions]);
       
       return (
         <div id="labyrinth-view" ref={containerRef}>
